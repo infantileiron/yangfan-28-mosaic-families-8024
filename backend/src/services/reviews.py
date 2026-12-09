@@ -32,6 +32,13 @@ def sign(run_id, body, reviewer):
             raise HTTPException(422, "签审样本不属于这次计算。")
         if body.decision == Decision.APPROVE and not samples:
             raise HTTPException(422, "签发至少需要勾选一条结果。")
+        if body.decision == Decision.APPROVE:
+            representatives = sum(
+                1 for row in run.result["rows"]
+                if row["is_representative"] and row["sample_id"] in samples
+            )
+            if representatives > 1:
+                raise HTTPException(422, "复核班每次只确认一块代表样。")
         review = Review(run_id=run_id, decision=body.decision.value, samples=samples, note=body.note, reviewer=reviewer)
         db.add(review)
         record(db, reviewer, f"review_{body.decision.value}", run_id)

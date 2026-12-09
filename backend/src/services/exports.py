@@ -1,6 +1,7 @@
 from fastapi import HTTPException
 from fastapi.responses import FileResponse, Response
 
+from src.business.families import RECHECK
 from src.business.profile import PROFILE
 from src.config.settings import ARTIFACTS, Session
 from src.constants.workflow import Decision
@@ -30,9 +31,11 @@ def signed_download(run_id):
         if review is None or review.decision != Decision.APPROVE.value:
             raise HTTPException(409, "复核员签发后才能下载交接单。")
         selected = set(review.samples)
+        # 返台对照样不能出现在交接单，即使复核时误勾也不随单交接。
         rows = [
             {**row, "reviewer": review.reviewer, "review_note": review.note}
-            for row in run.result["rows"] if row["sample_id"] in selected
+            for row in run.result["rows"]
+            if row["sample_id"] in selected and row["decision"] != RECHECK
         ]
         contents = render_csv(rows, result_keys() + ["reviewer", "review_note"], protect=True)
         return Response(
